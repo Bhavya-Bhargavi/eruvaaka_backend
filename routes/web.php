@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\EmailChangeVerificationController;
 use App\Http\Controllers\Admin\MagazineController;
 use App\Http\Controllers\Admin\PasswordController;
+use App\Http\Controllers\Admin\SubscriptionController;
 use App\Http\Middleware\EncryptCookies;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Session\Middleware\StartSession;
@@ -38,6 +39,14 @@ Route::prefix('admin')->name('admin.')->middleware('admin-session')->group(funct
         Route::get('dashboard', DashboardController::class)->name('dashboard');
         Route::get('password', [PasswordController::class, 'edit'])->name('password.edit');
         Route::put('password', [PasswordController::class, 'update'])->name('password.update');
+
+        Route::get('subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
+        Route::put('subscriptions/plans', [SubscriptionController::class, 'updatePlans'])->name('subscriptions.plans.update');
+        Route::get('subscriptions/offers/create', [SubscriptionController::class, 'createOffer'])->name('subscriptions.offers.create');
+        Route::post('subscriptions/offers', [SubscriptionController::class, 'storeOffer'])->name('subscriptions.offers.store');
+        Route::get('subscriptions/offers/{offer}/edit', [SubscriptionController::class, 'editOffer'])->name('subscriptions.offers.edit');
+        Route::put('subscriptions/offers/{offer}', [SubscriptionController::class, 'updateOffer'])->name('subscriptions.offers.update');
+        Route::patch('subscriptions/offers/{offer}/status', [SubscriptionController::class, 'toggleOffer'])->name('subscriptions.offers.status');
 
         Route::get('books', [BookController::class, 'index'])->name('books.index');
         Route::get('books/create', [BookController::class, 'create'])->name('books.create');

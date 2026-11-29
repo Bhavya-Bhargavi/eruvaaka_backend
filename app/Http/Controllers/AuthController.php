@@ -261,12 +261,13 @@ class AuthController extends Controller
             ->where('end_date', '>', now())
             ->latest('end_date')
             ->first();
+        $plan = $subscription ? app(MagazinePlanCatalog::class)->get($subscription->plan_type) : null;
 
         return [
             'active' => $subscription !== null,
             'is_subscribed' => $subscription !== null,
             'plan_id' => $subscription
-                ? (string) (config('services.razorpay.plans.'.$subscription->plan_type.'.years') ?? $subscription->plan_type)
+                ? (string) ($plan['years'] ?? $subscription->plan_type)
                 : null,
             'expiry_date' => $subscription?->end_date,
             'days_remaining' => $subscription

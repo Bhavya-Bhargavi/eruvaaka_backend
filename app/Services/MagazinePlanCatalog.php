@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\SubscriptionPlan;
+
 class MagazinePlanCatalog
 {
     public function normalizeKey(string $key): string
@@ -11,32 +13,46 @@ class MagazinePlanCatalog
 
     public function get(string $key): ?array
     {
-        $plan = config('services.razorpay.plans.'.$this->normalizeKey($key));
+        $normalizedKey = $this->normalizeKey($key);
+        $plan = config('services.razorpay.plans.'.$normalizedKey);
 
-        if (is_array($plan)) {
-            return $plan;
+        if (!is_array($plan)) {
+            if (!preg_match('/^(emagazine|print_magazine|combo)_(1year|3year|5year)$/', $normalizedKey, $matches)) {
+                return null;
+            }
+
+            $durationPlan = config('services.razorpay.plans.'.$matches[2]);
+            if (!is_array($durationPlan)) {
+                return null;
+            }
+
+            $products = match ($matches[1]) {
+                'emagazine' => ['emagazine'],
+                'print_magazine' => ['print_magazine'],
+                default => ['emagazine', 'print_magazine'],
+            };
+
+            $plan = array_merge($durationPlan, [
+                'name' => ucfirst(str_replace('_', ' ', $matches[1])).' '.$durationPlan['name'],
+                'type' => $matches[1],
+                'products' => $products,
+            ]);
         }
 
-        if (!preg_match('/^(emagazine|print_magazine|combo)_(1year|3year|5year)$/', $key, $matches)) {
-            return null;
+        $storedPlan = SubscriptionPlan::query()->where('plan_key', $normalizedKey)->first();
+        if ($storedPlan) {
+            $plan['amount'] = $storedPlan->amount;
+            $plan['months'] = $storedPlan->duration_months;
+            if (isset($plan['years'])) {
+                if ($storedPlan->duration_months % 12 === 0) {
+                    $plan['years'] = (int) ($storedPlan->duration_months / 12);
+                } else {
+                    unset($plan['years']);
+                }
+            }
         }
 
-        $durationPlan = config('services.razorpay.plans.'.$matches[2]);
-        if (!is_array($durationPlan)) {
-            return null;
-        }
-
-        $products = match ($matches[1]) {
-            'emagazine' => ['emagazine'],
-            'print_magazine' => ['print_magazine'],
-            default => ['emagazine', 'print_magazine'],
-        };
-
-        return array_merge($durationPlan, [
-            'name' => ucfirst(str_replace('_', ' ', $matches[1])).' '.$durationPlan['name'],
-            'type' => $matches[1],
-            'products' => $products,
-        ]);
+        return $plan;
     }
 
     public function productsFor(string $planKey): array
@@ -75,7 +91,8 @@ class MagazinePlanCatalog
     {
         return collect(config('services.razorpay.plans', []))
             ->reject(fn (array $plan): bool => ($plan['type'] ?? null) === 'legacy')
-            ->map(function (array $plan, string $key): array {
+            ->map(function (array $configuredPlan, string $key): array {
+                $plan = $this->get($key) ?? $configuredPlan;
                 $years = $plan['years'] ?? null;
                 $months = $plan['months'] ?? null;
                 $result = [
@@ -90,7 +107,8 @@ class MagazinePlanCatalog
 
                 if ($years !== null) {
                     $result['years'] = (int) $years;
-                    $result['base_yearly_price'] = (int) ((config('services.razorpay.plans.1year.amount', 0)) / 100);
+                    $yearlyPlan = $this->get('1year');
+                    $result['base_yearly_price'] = (int) (($yearlyPlan['amount'] ?? 0) / 100);
                 }
 
                 if ($months !== null) {
@@ -99,6 +117,34 @@ class MagazinePlanCatalog
 
                 return $result;
             })
+            ->values()
+            ->all();
+    }
+
+    public function adminPlans(): array
+    {
+        $keys = array_keys(config('services.razorpay.plans', []));
+        foreach (['emagazine', 'print_magazine', 'combo'] as $type) {
+            foreach (['1year', '3year', '5year'] as $duration) {
+                $keys[] = $type.'_'.$duration;
+            }
+        }
+
+        return collect(array_unique($keys))
+            ->map(function (string $key): ?array {
+                $plan = $this->get($key);
+                if (!$plan) {
+                    return null;
+                }
+
+                return [
+                    'key' => $key,
+                    'name' => $plan['name'] ?? $key,
+                    'amount' => (int) (($plan['amount'] ?? 0) / 100),
+                    'duration_months' => (int) ($plan['months'] ?? (($plan['years'] ?? 1) * 12)),
+                ];
+            })
+            ->filter()
             ->values()
             ->all();
     }
