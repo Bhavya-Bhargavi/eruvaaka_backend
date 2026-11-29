@@ -70,6 +70,17 @@ CREATE TABLE IF NOT EXISTS `subscriptions` (
     KEY `subscriptions_user_status_end_index` (`user_id`, `status`, `end_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `subscription_plans` (
+    `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+    `plan_key` varchar(255) NOT NULL,
+    `amount` bigint unsigned NOT NULL,
+    `duration_months` smallint unsigned NOT NULL,
+    `created_at` timestamp NULL DEFAULT NULL,
+    `updated_at` timestamp NULL DEFAULT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `subscription_plans_plan_key_unique` (`plan_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- LOCAL UI TEST ONLY: set the enable flag to 1 only in a local database.
 -- Do not enable this block in production.
 SET @subscription_ui_test_enabled := 0;
@@ -645,6 +656,14 @@ FROM `migrations`
 WHERE NOT EXISTS (
     SELECT 1 FROM `migrations`
     WHERE `migration` = '2026_10_31_000004_remove_coupon_checkout_amount_minor'
+);
+
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT '2026_11_29_000001_create_subscription_plans_table', COALESCE(MAX(`batch`), 0) + 1
+FROM `migrations`
+WHERE NOT EXISTS (
+    SELECT 1 FROM `migrations`
+    WHERE `migration` = '2026_11_29_000001_create_subscription_plans_table'
 );
 
 CREATE TABLE IF NOT EXISTS `agricultural_jobs` (
